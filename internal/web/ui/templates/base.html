@@ -1,0 +1,87 @@
+{{define "base"}}
+{{/* Estrutura compartilhada: define idioma, metadados e recursos usados por todas as páginas. */}}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} | Go Web Starter</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  {{/* Cabeçalho: mostra navegação do painel para sessão válida e links de acesso para visitante. */}}
+  <header class="site-header">
+    <a class="brand" href="/">Go Web Starter</a>
+    <nav aria-label="Navegação principal">
+      {{if .User.ID}}
+        <a href="/dashboard">Painel</a>
+        <form class="inline-form" action="/logout" method="post">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <button class="nav-button" type="submit">Sair</button>
+        </form>
+      {{else}}
+        <a href="/login">Entrar</a>
+        <a href="/register">Criar conta</a>
+      {{end}}
+    </nav>
+  </header>
+  {{/* Conteúdo da página: mostra mensagens de erro e escolhe a tela pelo título. */}}
+  <main class="container">
+    {{if .Error}}<div class="alert" role="alert">{{.Error}}</div>{{end}}
+    {{/* Início: apresenta o template e oferece atalhos para conta nova ou existente. */}}
+    {{if eq .Title "Início"}}
+      <section class="card hero">
+        <p class="eyebrow">Template Go para projetos acadêmicos</p>
+        <h1>Comece seu próximo projeto por aqui.</h1>
+        <p>Uma base pequena com templates HTML, CSS, autenticação e PostgreSQL.</p>
+        <div class="actions">
+          <a class="button" href="/register">Criar conta</a>
+          <a class="button button-secondary" href="/login">Entrar</a>
+        </div>
+      </section>
+    {{/* Cadastro: envia dados da conta e token CSRF ao handler de registro. */}}
+    {{else if eq .Title "Criar conta"}}
+      <section class="card form-card">
+        <h1>Criar conta</h1>
+        <p>Preencha os campos para começar.</p>
+        <form action="/register" method="post">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label for="name">Nome</label>
+          <input id="name" name="name" type="text" maxlength="100" autocomplete="name" required>
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required>
+          <label for="password">Senha</label>
+          <input id="password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+          <p class="hint">Use de 8 a 72 bytes. A senha é armazenada com hash bcrypt.</p>
+          <button class="button" type="submit">Criar conta</button>
+        </form>
+      </section>
+    {{/* Login: envia credenciais e token CSRF ao handler de autenticação. */}}
+    {{else if eq .Title "Entrar"}}
+      <section class="card form-card">
+        <h1>Entrar</h1>
+        <p>Acesse sua conta com e-mail e senha.</p>
+        <form action="/login" method="post">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" autocomplete="email" required>
+          <label for="password">Senha</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button class="button" type="submit">Entrar</button>
+        </form>
+      </section>
+    {{/* Demais páginas deste layout mostram os dados da conta no painel autenticado. */}}
+    {{else}}
+      <section class="card">
+        <p class="eyebrow">Área autenticada</p>
+        <h1>Olá, {{.User.Name}}!</h1>
+        <p>Você entrou com <strong>{{.User.Email}}</strong>.</p>
+        <p>Este é o ponto de partida para as funcionalidades do seu projeto.</p>
+      </section>
+    {{end}}
+  </main>
+  {{/* Rodapé compartilhado por todas as páginas. */}}
+  <footer class="site-footer">Feito para ser adaptado ao seu próximo projeto.</footer>
+</body>
+</html>
+{{end}}

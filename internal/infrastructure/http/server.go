@@ -16,7 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"go-web-starter-kit/internal/core"
+	"go-web-starter-kit/internal/domain"
+	"go-web-starter-kit/internal/ports"
 )
 
 //go:embed ui/templates/*.html ui/static/*
@@ -30,7 +31,7 @@ const (
 )
 
 type Server struct {
-	auth          *core.Auth
+	auth          ports.AuthService
 	templates     *template.Template
 	sessionSecret []byte
 	secureCookies bool
@@ -40,12 +41,12 @@ type page struct {
 	Title     string
 	Error     string
 	CSRFToken string
-	User      core.User
+	User      domain.User
 }
 
 // New monta templates, arquivos estáticos, rotas e middlewares; recebe somente o caso de uso
 // do núcleo e as opções específicas de sessão do adaptador web.
-func New(auth *core.Auth, sessionSecret []byte, secureCookies bool) (http.Handler, error) {
+func New(auth ports.AuthService, sessionSecret []byte, secureCookies bool) (http.Handler, error) {
 	if len(sessionSecret) < 32 {
 		return nil, errors.New("SESSION_SECRET precisa ter pelo menos 32 caracteres")
 	}
@@ -78,7 +79,7 @@ func New(auth *core.Auth, sessionSecret []byte, secureCookies bool) (http.Handle
 }
 
 // render monta os dados de página e executa o template base com status HTTP apropriado.
-func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, title, pageError string, currentUser core.User) {
+func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, title, pageError string, currentUser domain.User) {
 	token, err := r.Cookie(csrfCookie)
 	if err != nil {
 		http.Error(w, "Token de segurança indisponível. Recarregue a página.", http.StatusInternalServerError)
@@ -99,12 +100,12 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
 		return
 	}
-	s.render(w, r, http.StatusOK, "Início", "", core.User{})
+	s.render(w, r, http.StatusOK, "Início", "", domain.User{})
 }
 
 // registerPage mostra o formulário de criação de conta.
 func (s *Server) registerPage(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, "Criar conta", "", core.User{})
+	s.render(w, r, http.StatusOK, "Criar conta", "", domain.User{})
 }
 
 // register entrega os dados ao caso de uso, converte erros de domínio em respostas HTTP
@@ -117,12 +118,12 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		r.FormValue("password"),
 	)
 	switch {
-	case errors.Is(err, core.ErrInvalidInput):
+	case errors.Is(err, domain.ErrInvalidInput):
 		s.render(w, r, http.StatusUnprocessableEntity, "Criar conta",
-			"Informe um nome (até 100 caracteres), e-mail válido e senha de 8 a 72 bytes.", core.User{})
+			"Informe um nome (até 100 caracteres), e-mail válido e senha de 8 a 72 bytes.", domain.User{})
 		return
-	case errors.Is(err, core.ErrEmailExists):
-		s.render(w, r, http.StatusConflict, "Criar conta", "Este e-mail já está cadastrado.", core.User{})
+	case errors.Is(err, domain.ErrEmailExists):
+		s.render(w, r, http.StatusConflict, "Criar conta", "Este e-mail já está cadastrado.", domain.User{})
 		return
 	case err != nil:
 		log.Printf("criar usuário: %v", err)
@@ -136,15 +137,15 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 
 // loginPage mostra o formulário de autenticação.
 func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, "Entrar", "", core.User{})
+	s.render(w, r, http.StatusOK, "Entrar", "", domain.User{})
 }
 
 // login envia as credenciais ao núcleo; em sucesso cria a sessão, em falha responde
 // com mensagem genérica para não revelar se determinado e-mail existe.
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	found, err := s.auth.Login(r.Context(), r.FormValue("email"), r.FormValue("password"))
-	if errors.Is(err, core.ErrInvalidCredentials) {
-		s.render(w, r, http.StatusUnauthorized, "Entrar", "E-mail ou senha inválidos.", core.User{})
+	if errors.Is(err, domain.ErrInvalidCredentials) {
+		s.render(w, r, http.StatusUnauthorized, "Entrar", "E-mail ou senha inválidos.", domain.User{})
 		return
 	}
 	if err != nil {
@@ -165,7 +166,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	currentUser, err := s.auth.User(r.Context(), id)
-	if errors.Is(err, core.ErrNotFound) {
+	if errors.Is(err, domain.ErrNotFound) {
 		s.clearSessionCookie(w)
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return

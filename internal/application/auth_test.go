@@ -1,27 +1,29 @@
-package core
+package application
 
 import (
 	"context"
 	"errors"
 	"strings"
 	"testing"
+
+	"go-web-starter-kit/internal/domain"
 )
 
 type memoryUsers struct {
 	next  int64
-	users map[string]User
+	users map[string]domain.User
 	hash  map[string]string
 }
 
 // newMemoryUsers cria armazenamento isolado para os testes dos casos de uso.
 func newMemoryUsers() *memoryUsers {
-	return &memoryUsers{next: 1, users: make(map[string]User), hash: make(map[string]string)}
+	return &memoryUsers{next: 1, users: make(map[string]domain.User), hash: make(map[string]string)}
 }
 
 // Create simula gravação e rejeita e-mail duplicado como faria o adaptador SQL.
-func (m *memoryUsers) Create(_ context.Context, account User, passwordHash string) (User, error) {
+func (m *memoryUsers) Create(_ context.Context, account domain.User, passwordHash string) (domain.User, error) {
 	if _, exists := m.users[account.Email]; exists {
-		return User{}, ErrEmailExists
+		return domain.User{}, domain.ErrEmailExists
 	}
 	account.ID = m.next
 	m.next++
@@ -31,22 +33,22 @@ func (m *memoryUsers) Create(_ context.Context, account User, passwordHash strin
 }
 
 // ByEmail devolve a conta e o hash associados ao e-mail de teste.
-func (m *memoryUsers) ByEmail(_ context.Context, email string) (User, string, error) {
+func (m *memoryUsers) ByEmail(_ context.Context, email string) (domain.User, string, error) {
 	account, exists := m.users[email]
 	if !exists {
-		return User{}, "", ErrNotFound
+		return domain.User{}, "", domain.ErrNotFound
 	}
 	return account, m.hash[email], nil
 }
 
 // ByID simula a busca por identificador no armazenamento em memória.
-func (m *memoryUsers) ByID(_ context.Context, id int64) (User, error) {
+func (m *memoryUsers) ByID(_ context.Context, id int64) (domain.User, error) {
 	for _, account := range m.users {
 		if account.ID == id {
 			return account, nil
 		}
 	}
-	return User{}, ErrNotFound
+	return domain.User{}, domain.ErrNotFound
 }
 
 type fakePasswords struct{}
@@ -85,7 +87,7 @@ func TestRegisterAndLogin(t *testing.T) {
 	if err != nil || loggedIn.ID != created.ID {
 		t.Fatalf("login falhou: user=%#v err=%v", loggedIn, err)
 	}
-	if _, err := auth.Login(context.Background(), created.Email, "senha-errada"); !errors.Is(err, ErrInvalidCredentials) {
+	if _, err := auth.Login(context.Background(), created.Email, "senha-errada"); !errors.Is(err, domain.ErrInvalidCredentials) {
 		t.Fatalf("esperava credenciais inválidas, recebeu %v", err)
 	}
 }
@@ -106,7 +108,7 @@ func TestRegisterRejectsInvalidInput(t *testing.T) {
 
 	// Executa cada combinação inválida e espera o mesmo erro de validação do domínio.
 	for _, test := range tests {
-		if _, err := auth.Register(context.Background(), test.name, test.email, test.password); !errors.Is(err, ErrInvalidInput) {
+		if _, err := auth.Register(context.Background(), test.name, test.email, test.password); !errors.Is(err, domain.ErrInvalidInput) {
 			t.Errorf("Register(%q, %q, ...) retornou %v", test.name, test.email, err)
 		}
 	}

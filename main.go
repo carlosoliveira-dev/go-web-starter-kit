@@ -13,10 +13,10 @@ import (
 	"syscall"
 	"time"
 
-	"go-web-starter-kit/internal/core"
-	"go-web-starter-kit/internal/db"
-	"go-web-starter-kit/internal/hash"
-	"go-web-starter-kit/internal/web"
+	"go-web-starter-kit/internal/application"
+	"go-web-starter-kit/internal/infrastructure/database/postgres"
+	web "go-web-starter-kit/internal/infrastructure/http"
+	"go-web-starter-kit/internal/infrastructure/security"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/joho/godotenv"
@@ -69,8 +69,8 @@ func run() error {
 	}
 
 	// Injeta os adaptadores no núcleo e entrega os casos de uso ao servidor web.
-	users := db.New(pool)
-	auth := core.NewAuth(users, hash.Bcrypt{})
+	users := postgres.New(pool)
+	auth := application.NewAuth(users, security.Bcrypt{})
 	handler, err := web.New(auth, []byte(sessionSecret), strings.EqualFold(os.Getenv("COOKIE_SECURE"), "true"))
 	if err != nil {
 		return err
